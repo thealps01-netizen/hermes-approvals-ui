@@ -124,6 +124,14 @@ CONTRACT: dict[str, dict[str, Any]] = {
     },
 }
 
+# Files the core moved: the new home is read first, the old path still counts for the cores that keep
+# it. Without this, an old path left as a generated forwarding file (its names arrive through
+# `globals().update`, invisible to the AST) or a deleted one fails a contract the core still meets.
+MOVED: dict[str, tuple[str, ...]] = {
+    "tools/write_approval.py": ("approval/write_approval.py",),
+    "tools/fuzzy_match.py": ("tools/builtin/files/fuzzy.py",),
+}
+
 problems: list[str] = []
 
 
@@ -163,10 +171,11 @@ def _top_level(path: Path) -> tuple[dict[str, tuple[int, int, set[str], set[str]
 
 def check_file(rel: str, spec: dict[str, Any], root: Path, found: list[str]) -> None:
     """Every problem this one contract entry can have, named with `file:line`."""
-    path = root / rel
-    if not path.exists():
+    path = next((root / c for c in MOVED.get(rel, ()) + (rel,) if (root / c).exists()), None)
+    if path is None:
         _report(f"{rel}: the core no longer has this file — the plugin's imports would fail at runtime")
         return
+    rel = path.relative_to(root).as_posix()
     defs, named = _top_level(path)
     found.append(rel)
     for name in spec["names"]:
@@ -224,6 +233,10 @@ def _injected() -> int:
     )
     with tempfile.TemporaryDirectory(prefix="contract-core-") as tmp:
         (Path(tmp) / "stub_core.py").write_text(stub, encoding="utf-8")
+        (Path(tmp) / "moved").mkdir()
+        (Path(tmp) / "moved" / "home.py").write_text(stub, encoding="utf-8")
+        (Path(tmp) / "stub_old.py").write_text("globals().update({})\n", encoding="utf-8")
+        MOVED["stub_old.py"] = ("moved/home.py",)
         failures = []
         read_stub = 0
         for label, spec, expected in cases:
@@ -231,6 +244,13 @@ def _injected() -> int:
             found: list[str] = []
             check_file("stub_core.py", spec, Path(tmp), found)
             read_stub += len(found)
+            if len(problems) != expected:
+                failures.append(f"{label}: expected {expected} problem(s), got {problems}")
+        for label, rel, expected in (("a file the core moved, read at its new home", "stub_old.py", 0),
+                                     ("a file the core moved away with nothing left", "stub_gone.py", 1)):
+            del problems[:]
+            MOVED["stub_gone.py"] = ("moved/missing.py",)
+            check_file(rel, {"names": ("KEPT",), "calls": {"kept_call": (2, ("needed",))}}, Path(tmp), [])
             if len(problems) != expected:
                 failures.append(f"{label}: expected {expected} problem(s), got {problems}")
         if not read_stub:

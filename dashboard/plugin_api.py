@@ -614,10 +614,19 @@ def _patch_problem(target: Path | None, op: dict, label: str) -> str:
         content = target.read_text(encoding="utf-8")
     except Exception:
         return ""
-    from tools.fuzzy_match import fuzzy_find_and_replace
-    _new, _count, _strategy, error = fuzzy_find_and_replace(
+    _new, _count, _strategy, error = _fuzzy_find_and_replace(
         content, str(op.get("old_string") or ""), new_string, bool(op.get("replace_all")))
     return _short_error(error or "")
+
+
+def _fuzzy_find_and_replace(*args, **kwargs):
+    try:
+        from tools.builtin.files.fuzzy import fuzzy_find_and_replace
+    except ModuleNotFoundError as exc:
+        if not str(exc.name or "").startswith("tools.builtin"):
+            raise
+        from tools.fuzzy_match import fuzzy_find_and_replace
+    return fuzzy_find_and_replace(*args, **kwargs)
 
 
 def _preview(text: str, n: int = 60) -> str:
@@ -1373,8 +1382,7 @@ def _view_apply(view: dict, op: dict) -> str:
     new_string = op.get("new_string")
     if not isinstance(new_string, str):
         return "new_string is required for 'patch'"
-    from tools.fuzzy_match import fuzzy_find_and_replace
-    new, _count, _strategy, error = fuzzy_find_and_replace(
+    new, _count, _strategy, error = _fuzzy_find_and_replace(
         base, str(op.get("old_string") or ""), new_string, bool(op.get("replace_all")))
     if error:
         return _short_error(error)
@@ -2257,8 +2265,6 @@ def _core_diff_or_blank(text: str) -> str:
 
 def _staged_ops(wa, record: dict) -> list[dict]:
     def play() -> list[dict]:
-        from tools.fuzzy_match import fuzzy_find_and_replace
-
         staged: dict = {}
         written: set = set()
         out = []
@@ -2289,7 +2295,7 @@ def _staged_ops(wa, record: dict) -> list[dict]:
                     else:
                         error = f"File not found: {rel}"
                 if content is not None:
-                    _new, _count, _strategy, problem = fuzzy_find_and_replace(
+                    _new, _count, _strategy, problem = _fuzzy_find_and_replace(
                         content or "", str(payload.get("old_string") or ""), payload["new_string"],
                         bool(payload.get("replace_all")))
                     error = _short_error(problem or "")

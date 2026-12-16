@@ -2,7 +2,7 @@
   "name": "pending-approvals",
   "label": "Approvals",
   "description": "Memory/skill writes waiting for approval: the details, approve/reject, the history and undo.",
-  "version": "1.24.3",
+  "version": "1.24.4",
   "tab": { "hidden": true },
   "api": "plugin_api.py",
   "license": "MIT",

@@ -5,6 +5,15 @@ Notable changes to the Approvals panel. The version is carried in three places â
 fails the build when they disagree, because a plugin that reports two versions depending on where you
 look has no version at all.
 
+## 1.24.4
+
+### Fixed
+
+* **Pending skill changes show again on Hermes 1.0.3 and later.** Hermes moved its patch matcher to a
+  new place, so every pending skill patch was left out of the list with "No module named
+  'tools.fuzzy_match'", and saving one failed the same way. The panel now finds the matcher in either
+  place.
+
 ## 1.24.3
 
 ### Changed
