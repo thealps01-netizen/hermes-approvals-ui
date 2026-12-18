@@ -5,6 +5,14 @@ Notable changes to the Approvals panel. The version is carried in three places â
 fails the build when they disagree, because a plugin that reports two versions depending on where you
 look has no version at all.
 
+## 1.24.5
+
+### Fixed
+
+* **The list of pending changes loads again on Hermes 1.0.7.** Hermes now refuses malformed record
+  ids, and the panel used a placeholder id to find the pending folder, so the list failed with
+  "Could not read: Invalid pending write id". The placeholder now has the form Hermes accepts.
+
 ## 1.24.4
 
 ### Fixed

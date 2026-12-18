@@ -1257,6 +1257,11 @@ to seven with the contrast negative control.
   staged record (only `stage_write` / `get_pending` / `list_pending` / `discard_pending`), and
   discard + stage would give the record a new id under the card. `tests/contract_core.py` pins the
   name, so a core rename fails the build rather than the panel.
+- **A placeholder id passed to the core must look like a real id (1.24.5).** `_unclaim_left` gets the
+  pending folder from `wa._pending_path(wa.SKILLS, "00000000").parent`. Since Hermes 1.0.7 (core
+  commit `ccb0b10e77f`) `_pending_path` raises "Invalid pending write id" for anything but 8 hex
+  digits, and the old `"x"` made every `/pending` read fail. `tests/contract_core.py` checks names
+  and argument counts, not the values the core accepts, so it did not catch this.
 - **`/fix` restores on refusal (C1).** The record's bytes are read before the fix is written; a refused
   or raising apply writes them back atomically, so a failed `/fix` leaves the record byte-identical.
 - **Button fills (U2).** The `.pa-reject` / `.pa-approve` `!important` fills and brightness hover

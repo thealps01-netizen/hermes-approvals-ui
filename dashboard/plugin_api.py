@@ -1678,7 +1678,7 @@ def _unclaim(record_ids: list) -> None:
 def _unclaim_left() -> None:
     from tools import write_approval as wa
 
-    folder = wa._pending_path(wa.SKILLS, "x").parent
+    folder = wa._pending_path(wa.SKILLS, "00000000").parent
     if folder.is_dir():
         _unclaim([p.name[:-len(".json" + _CLAIM)] for p in folder.glob("*.json" + _CLAIM)])
 
