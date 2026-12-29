@@ -517,6 +517,42 @@ def memory_precheck_matches_like_core():
 
 
 @case
+def memory_precheck_passes_singleton_when_asked():
+    """Newer cores require `singleton=`; the v0.23.0 floor does not take it. Both must list the record."""
+    import inspect
+
+    from tools.memory_tool_store import MemoryStore
+
+    env = Env()
+    env.memory("alpha note", "beta note")
+    env.stage_memory("5a000001", {"action": "remove", "target": "memory", "old_text": "alpha note"})
+    env.stage_memory("5a000002", {"action": "batch", "target": "memory", "operations": [
+        {"action": "remove", "old_text": "alpha note"}, {"action": "add", "content": "gamma note"}]})
+    core, seen = MemoryStore._apply_batch_op, []
+    native = "singleton" in inspect.signature(core).parameters
+
+    def newer(working, act, content, old_text, pos, matched_entry=None, *, singleton):
+        seen.append(singleton)
+        extra = {"singleton": singleton} if native else {}
+        return core(working, act, content, old_text, pos, matched_entry, **extra)
+
+    def older(working, act, content, old_text, pos, matched_entry=None):
+        extra = {"singleton": False} if native else {}
+        return core(working, act, content, old_text, pos, matched_entry, **extra)
+
+    for stand_in in (newer, older):
+        MemoryStore._apply_batch_op = staticmethod(stand_in)
+        shown = {i["id"] for i in env.listing()["memory"]}
+        assert shown == {"5a000001", "5a000002"}, f"{stand_in.__name__} core: only {shown} shown; {env.logs}"
+    del seen[:]
+    MemoryStore._apply_batch_op = staticmethod(newer)
+    env.pa._memory_play({"payload": {"action": "add", "target": "memory", "content": "one"}})
+    env.pa._memory_play({"payload": {"action": "batch", "target": "memory", "operations": [
+        {"action": "add", "content": "one"}, {"action": "add", "content": "two"}]}})
+    assert seen == [True, False, False], seen
+
+
+@case
 def malformed_skill_record_is_isolated():
     env = Env()
     env.skill("own-skill", "alpha\n")

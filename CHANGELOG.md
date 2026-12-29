@@ -5,6 +5,15 @@ Notable changes to the Approvals panel. The version is carried in three places â
 fails the build when they disagree, because a plugin that reports two versions depending on where you
 look has no version at all.
 
+## Unreleased
+
+### Fixed
+
+* **Pending memory changes show again on current Hermes.** Hermes now asks to be told whether a memory
+  change is a single edit or one of several, so every pending memory change was left out of the list
+  with "missing 1 required keyword-only argument: 'singleton'". The panel now says which one it is, and
+  still works with older versions that do not ask.
+
 ## 1.24.5
 
 ### Fixed

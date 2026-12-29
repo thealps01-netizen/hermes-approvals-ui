@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextvars
 import hashlib
 import difflib
+import inspect
 import json
 import math
 import os
@@ -897,6 +898,8 @@ def _memory_play(record: dict) -> dict:
     except Exception as exc:
         _log(f"the memory store could not be read for the precheck: {exc!r}")
         return {}
+    takes_singleton = "singleton" in inspect.signature(MemoryStore._apply_batch_op).parameters
+    single = {"singleton": len(ops) == 1} if takes_singleton else {}
     working, steps = list(entries), []
     for i, op in enumerate(ops):
         act = str(op.get("action") or "")
@@ -909,7 +912,7 @@ def _memory_play(record: dict) -> dict:
                           "error": _tx("stale_mem_unpinned")})
             continue
         msg, previous, _cls, patched = MemoryStore._apply_batch_op(
-            working, act, content, old, f"Operation {i + 1} ({act or 'unknown'})", pinned)
+            working, act, content, old, f"Operation {i + 1} ({act or 'unknown'})", pinned, **single)
         entry = previous if not msg and act != "add" else (pinned if isinstance(pinned, str) else None)
         after = (patched if act == "patch" else content if act in ("replace", "add") else None) if not msg else None
         steps.append({"action": act, "old": old, "new": content, "entry": entry, "after": after,
