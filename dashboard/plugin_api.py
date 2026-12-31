@@ -2270,6 +2270,7 @@ def _core_diff_or_blank(text: str) -> str:
 def _staged_ops(wa, record: dict) -> list[dict]:
     def play() -> list[dict]:
         staged: dict = {}
+        history = [{}] if "history" in inspect.signature(wa._fold_staged).parameters else []
         written: set = set()
         out = []
         for op in _raw_ops(record):
@@ -2305,7 +2306,7 @@ def _staged_ops(wa, record: dict) -> list[dict]:
                     error = _short_error(problem or "")
             out.append({"op": op, "diff": diff, "error": error})
             try:
-                wa._fold_staged(staged, action, name, payload)
+                wa._fold_staged(staged, action, name, payload, *history)
             except Exception as exc:
                 _log(f"operation {len(out)} of {record.get('id')} could not be played forward: {exc!r}")
             if action in ("create", "edit", "write_file") or (action == "patch" and not error):

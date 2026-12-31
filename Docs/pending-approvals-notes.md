@@ -1269,6 +1269,11 @@ to seven with the contrast negative control.
   the v0.23.0 floor takes neither. The core's public `preview_pending_operations` is no substitute: it
   does not report why an edit would be refused. `tests/contract_core.py` reads top-level functions, not
   methods, so the case `memory_precheck_passes_what_the_core_asks_for` covers it.
+- **The skill precheck gives the core a `history`.** Core commit `f2167cc0c6` gave `_fold_staged` a
+  required `history`: each file's text before every earlier patch of the same batch. Without it the
+  call raised, `_staged_ops` only logged that, and later patches were checked against the disk text.
+  One dict per record is passed, and only when the signature has the name. The case
+  `dependent_patches_play_forward_when_the_core_wants_history` covers both signatures.
 - **`/fix` restores on refusal (C1).** The record's bytes are read before the fix is written; a refused
   or raising apply writes them back atomically, so a failed `/fix` leaves the record byte-identical.
 - **Button fills (U2).** The `.pa-reject` / `.pa-approve` `!important` fills and brightness hover

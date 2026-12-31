@@ -14,6 +14,10 @@ look has no version at all.
   Without them, every pending memory change was left out of the list with "missing 1 required
   keyword-only argument: 'singleton'" (or 'hidden'). The panel now passes both, and still works with
   older versions that do not ask.
+* **A patch that builds on an earlier one in the same change is no longer called stale on current
+  Hermes.** Hermes now also wants the text each earlier patch replaced, so the panel checked every patch
+  against the file on disk: one that edits an earlier patch's result was marked "cannot be applied", and
+  one that an earlier patch had broken was not marked.
 
 ## 1.24.5
 

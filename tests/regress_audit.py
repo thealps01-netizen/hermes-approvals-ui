@@ -190,6 +190,38 @@ def failing_patch_after_earlier_op_is_named():
 
 
 @case
+def dependent_patches_play_forward_when_the_core_wants_history():
+    """Newer cores require `history` in `_fold_staged`; the v0.23.0 floor does not take it. Both must play forward."""
+    import inspect
+
+    from tools import write_approval as wa
+
+    core, seen = wa._fold_staged, []
+    native = "history" in inspect.signature(core).parameters
+
+    def older(staged, action, name, op):
+        core(staged, action, name, op, *([{}] if native else []))
+
+    def newer(staged, action, name, op, history):
+        seen.append(history)
+        core(staged, action, name, op, *([history] if native else []))
+
+    try:
+        for stand_in in (older, newer):
+            wa._fold_staged = stand_in
+            env = Env()
+            env.skill("own-skill", "alpha\n")
+            env.stage("skills", "90000006", {"action": "batch", "operations": [
+                {"action": "patch", "name": "own-skill", "old_string": "alpha", "new_string": "alpha beta"},
+                {"action": "patch", "name": "own-skill", "old_string": "beta", "new_string": "beta gamma"}]})
+            stale = env.item("skills", "90000006")["plain"]["stale"]
+            assert stale == [], f"{stand_in.__name__} core: {stale}"
+        assert len(seen) >= 2 and seen[0] is seen[1], "one record's operations must share one history"
+    finally:
+        wa._fold_staged = core
+
+
+@case
 def outside_root_patch_precheck():
     """A skill in skills.external_dirs gets the same 'cannot be applied' precheck as a home skill."""
     env = Env()
