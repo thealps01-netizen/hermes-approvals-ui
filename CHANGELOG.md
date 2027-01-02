@@ -5,6 +5,20 @@ Notable changes to the Approvals panel. The version is carried in three places â
 fails the build when they disagree, because a plugin that reports two versions depending on where you
 look has no version at all.
 
+## Unreleased
+
+### Fixed
+
+* **Pending memory changes show again on current Hermes.** Hermes now asks to be told whether a memory
+  change is a single edit or one of several, and which hidden credentials it must not save a mask over.
+  Without them, every pending memory change was left out of the list with "missing 1 required
+  keyword-only argument: 'singleton'" (or 'hidden'). The panel now passes both, and still works with
+  older versions that do not ask.
+* **A patch that builds on an earlier one in the same change is no longer called stale on current
+  Hermes.** Hermes now also wants the text each earlier patch replaced, so the panel checked every patch
+  against the file on disk: one that edits an earlier patch's result was marked "cannot be applied", and
+  one that an earlier patch had broken was not marked.
+
 ## 1.24.5
 
 ### Fixed

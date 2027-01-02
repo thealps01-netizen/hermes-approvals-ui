@@ -3,6 +3,7 @@ from __future__ import annotations
 import contextvars
 import hashlib
 import difflib
+import inspect
 import json
 import math
 import os
@@ -897,6 +898,9 @@ def _memory_play(record: dict) -> dict:
     except Exception as exc:
         _log(f"the memory store could not be read for the precheck: {exc!r}")
         return {}
+    accepted = inspect.signature(MemoryStore._apply_batch_op).parameters
+    extra = {k: v for k, v in {"singleton": len(ops) == 1, "hidden": getattr(store, "_hidden", set())}.items()
+             if k in accepted}
     working, steps = list(entries), []
     for i, op in enumerate(ops):
         act = str(op.get("action") or "")
@@ -909,7 +913,7 @@ def _memory_play(record: dict) -> dict:
                           "error": _tx("stale_mem_unpinned")})
             continue
         msg, previous, _cls, patched = MemoryStore._apply_batch_op(
-            working, act, content, old, f"Operation {i + 1} ({act or 'unknown'})", pinned)
+            working, act, content, old, f"Operation {i + 1} ({act or 'unknown'})", pinned, **extra)
         entry = previous if not msg and act != "add" else (pinned if isinstance(pinned, str) else None)
         after = (patched if act == "patch" else content if act in ("replace", "add") else None) if not msg else None
         steps.append({"action": act, "old": old, "new": content, "entry": entry, "after": after,
@@ -2266,6 +2270,7 @@ def _core_diff_or_blank(text: str) -> str:
 def _staged_ops(wa, record: dict) -> list[dict]:
     def play() -> list[dict]:
         staged: dict = {}
+        history = [{}] if "history" in inspect.signature(wa._fold_staged).parameters else []
         written: set = set()
         out = []
         for op in _raw_ops(record):
@@ -2301,7 +2306,7 @@ def _staged_ops(wa, record: dict) -> list[dict]:
                     error = _short_error(problem or "")
             out.append({"op": op, "diff": diff, "error": error})
             try:
-                wa._fold_staged(staged, action, name, payload)
+                wa._fold_staged(staged, action, name, payload, *history)
             except Exception as exc:
                 _log(f"operation {len(out)} of {record.get('id')} could not be played forward: {exc!r}")
             if action in ("create", "edit", "write_file") or (action == "patch" and not error):

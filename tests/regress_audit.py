@@ -190,6 +190,38 @@ def failing_patch_after_earlier_op_is_named():
 
 
 @case
+def dependent_patches_play_forward_when_the_core_wants_history():
+    """Newer cores require `history` in `_fold_staged`; the v0.23.0 floor does not take it. Both must play forward."""
+    import inspect
+
+    from tools import write_approval as wa
+
+    core, seen = wa._fold_staged, []
+    native = "history" in inspect.signature(core).parameters
+
+    def older(staged, action, name, op):
+        core(staged, action, name, op, *([{}] if native else []))
+
+    def newer(staged, action, name, op, history):
+        seen.append(history)
+        core(staged, action, name, op, *([history] if native else []))
+
+    try:
+        for stand_in in (older, newer):
+            wa._fold_staged = stand_in
+            env = Env()
+            env.skill("own-skill", "alpha\n")
+            env.stage("skills", "90000006", {"action": "batch", "operations": [
+                {"action": "patch", "name": "own-skill", "old_string": "alpha", "new_string": "alpha beta"},
+                {"action": "patch", "name": "own-skill", "old_string": "beta", "new_string": "beta gamma"}]})
+            stale = env.item("skills", "90000006")["plain"]["stale"]
+            assert stale == [], f"{stand_in.__name__} core: {stale}"
+        assert len(seen) >= 2 and seen[0] is seen[1], "one record's operations must share one history"
+    finally:
+        wa._fold_staged = core
+
+
+@case
 def outside_root_patch_precheck():
     """A skill in skills.external_dirs gets the same 'cannot be applied' precheck as a home skill."""
     env = Env()
@@ -514,6 +546,57 @@ def memory_precheck_matches_like_core():
     for rid in ("97000003", "97000004"):
         stale = env.item("memory", rid)["plain"]["stale"]
         assert stale == [], f"{rid}: an applicable remove was called stale: {stale}"
+
+
+@case
+def memory_precheck_passes_what_the_core_asks_for():
+    """Newer cores require `singleton=`, then also `hidden=`; the v0.23.0 floor takes neither. All must list it."""
+    import inspect
+
+    import tools.memory_tool as memory_tool
+    from tools.memory_tool_store import MemoryStore
+
+    env = Env()
+    env.memory("alpha note", "beta note")
+    env.stage_memory("5a000001", {"action": "remove", "target": "memory", "old_text": "alpha note"})
+    env.stage_memory("5a000002", {"action": "batch", "target": "memory", "operations": [
+        {"action": "remove", "old_text": "alpha note"}, {"action": "add", "content": "gamma note"}]})
+    core, load, seen = MemoryStore._apply_batch_op, memory_tool.load_on_disk_store, []
+    native = inspect.signature(core).parameters
+
+    def run(args, **given):
+        fill = {"singleton": False, "hidden": set(), **given}
+        return core(*args, **{k: v for k, v in fill.items() if k in native})
+
+    def floor(working, act, content, old_text, pos, matched_entry=None):
+        return run((working, act, content, old_text, pos, matched_entry))
+
+    def with_singleton(working, act, content, old_text, pos, matched_entry=None, *, singleton):
+        return run((working, act, content, old_text, pos, matched_entry), singleton=singleton)
+
+    def with_hidden(working, act, content, old_text, pos, matched_entry=None, *, singleton, hidden):
+        seen.append((singleton, hidden))
+        return run((working, act, content, old_text, pos, matched_entry), singleton=singleton, hidden=hidden)
+
+    def load_with_mask():
+        store = load()
+        store._hidden = {"masked"}
+        return store
+
+    try:
+        for stand_in in (floor, with_singleton, with_hidden):
+            MemoryStore._apply_batch_op = staticmethod(stand_in)
+            shown = {i["id"] for i in env.listing()["memory"]}
+            assert shown == {"5a000001", "5a000002"}, f"{stand_in.__name__} core: only {shown} shown; {env.logs}"
+        del seen[:]
+        memory_tool.load_on_disk_store = load_with_mask
+        env.pa._memory_play({"payload": {"action": "add", "target": "memory", "content": "one"}})
+        env.pa._memory_play({"payload": {"action": "batch", "target": "memory", "operations": [
+            {"action": "add", "content": "one"}, {"action": "add", "content": "two"}]}})
+        assert seen == [(single, {"masked"}) for single in (True, False, False)], seen
+    finally:
+        MemoryStore._apply_batch_op = staticmethod(core)
+        memory_tool.load_on_disk_store = load
 
 
 @case
